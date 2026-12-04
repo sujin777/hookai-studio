@@ -92,6 +92,24 @@ export function PaddleBar({
     Boolean(clientToken) && !clientToken.includes('your_paddle');
 
   const openCheckout = () => {
+    if (!loggedInEmail) {
+      const loginRequiredMsg =
+        locale === 'ko'
+          ? '결제를 진행하려면 먼저 로그인해 주세요.'
+          : locale === 'ja'
+            ? 'お支払いの前にログインしてください。'
+            : locale === 'es'
+              ? 'Inicia sesión primero para realizar el pago.'
+              : locale === 'zh'
+                ? '请先登录后再进行支付。'
+                : 'Please sign in first before making a payment.';
+      alert(loginRequiredMsg);
+      setAuthMode('login');
+      setAuthMsg(loginRequiredMsg);
+      setAuthOkMsg('');
+      setAuthOpen(true);
+      return;
+    }
     if (!isPaddleConfigured) {
       alert(t.paddleNotConfigured);
       return;
