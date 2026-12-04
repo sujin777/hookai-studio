@@ -28,6 +28,31 @@ function verifyPaddleSignature(rawBody: string, signatureHeader: string | null, 
   }
 }
 
+async function fetchPaddleCustomerEmail(customerId: string): Promise<string> {
+  const apiKey = process.env.PADDLE_API_KEY?.trim();
+  if (!apiKey || !customerId) return '';
+
+  const isSandbox =
+    process.env.NEXT_PUBLIC_PADDLE_ENV === 'sandbox' ||
+    (process.env.NEXT_PUBLIC_PADDLE_CLIENT_TOKEN || '').startsWith('test_') ||
+    apiKey.startsWith('pdl_sdbx_');
+  const baseUrl = isSandbox ? 'https://sandbox-api.paddle.com' : 'https://api.paddle.com';
+
+  try {
+    const res = await fetch(`${baseUrl}/customers/${encodeURIComponent(customerId)}`, {
+      headers: {
+        Authorization: `Bearer ${apiKey}`,
+        'Content-Type': 'application/json',
+      },
+    });
+    if (!res.ok) return '';
+    const json = await res.json();
+    return typeof json?.data?.email === 'string' ? json.data.email.trim() : '';
+  } catch {
+    return '';
+  }
+}
+
 export async function POST(req: NextRequest) {
   try {
     const rawBody = await req.text();
@@ -44,7 +69,11 @@ export async function POST(req: NextRequest) {
     }
 
     const txId: string = event.data?.id || '';
-    const email: string = event.data?.customer?.email || event.data?.custom_data?.email || '';
+    const customerId: string = event.data?.customer_id || '';
+    let email: string = event.data?.customer?.email || event.data?.custom_data?.email || '';
+    if (!email && customerId) {
+      email = await fetchPaddleCustomerEmail(customerId);
+    }
     const items: Array<{ price?: { id?: string } }> = event.data?.items || [];
     const priceId = items[0]?.price?.id || '';
 
